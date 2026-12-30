@@ -1,0 +1,3 @@
+# Keep these exactly as written: Windows needs CRLF in .bat, bash needs LF.
+*.bat -text
+*.command text eol=lf

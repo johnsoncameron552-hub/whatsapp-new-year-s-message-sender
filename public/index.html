@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midnight Toast</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <p class="brand">Midnight Toast</p>
+  <p class="link" id="link" role="status"></p>
+</header>
+
+<section class="clock" aria-label="Countdown">
+  <p class="count" id="count" role="timer"></p>
+  <p class="until" id="until"></p>
+</section>
+
+<p class="notice" id="notice" role="alert" hidden></p>
+
+<main id="pair" class="pair" hidden>
+  <div class="qr"><img id="qr" alt="QR code to scan with WhatsApp" hidden><p id="qr-wait">Getting a code from WhatsApp…</p></div>
+  <div>
+    <h1>Link your WhatsApp</h1>
+    <ol>
+      <li>Open WhatsApp on your phone.</li>
+      <li>Go to <b>Settings</b>, then <b>Linked devices</b>. On Android it is in the three-dot menu.</li>
+      <li>Tap <b>Link a device</b> and point the camera at this code.</li>
+    </ol>
+    <p class="fine">Your login stays in this app's folder on this computer. You can unlink it from the same phone screen at any time.</p>
+    <button id="retry" class="plain" hidden>Get a new code</button>
+  </div>
+</main>
+
+<main id="app" class="app" hidden>
+  <section class="guests" aria-labelledby="guests-title">
+    <div class="head">
+      <h2 id="guests-title">Who gets it</h2>
+      <button id="rescan" class="plain">Rescan contacts</button>
+    </div>
+    <input id="search" type="search" placeholder="Search names or numbers" aria-label="Search contacts">
+    <div class="tools">
+      <label><input type="checkbox" id="unsaved"> Include unsaved numbers</label>
+      <span><button id="all" class="plain">Select all shown</button> <button id="none" class="plain">Clear</button></span>
+    </div>
+    <ul id="people"></ul>
+    <p id="empty" class="fine" hidden></p>
+  </section>
+
+  <section class="write" aria-labelledby="write-title">
+    <div class="label">
+      <h2 id="write-title">The message</h2>
+      <textarea id="text" rows="5" maxlength="4000" aria-label="Message"></textarea>
+      <div class="chips"><button id="add-name">Add their name</button><button id="swap">Try another line</button></div>
+    </div>
+    <p class="preview" id="preview"></p>
+
+    <label class="when">Send at <input type="datetime-local" id="at"></label>
+    <p class="fine">Friends in another time zone? Pick them, change the time to their midnight, lock them in, then do the next group.</p>
+
+    <fieldset>
+      <legend>Who does the sending</legend>
+      <label class="way"><input type="radio" name="way" value="computer" checked>
+        <span><b>This computer</b>Most dependable. It has to be on, online and awake at that time. Messages go out about one second apart.</span></label>
+      <label class="way"><input type="radio" name="way" value="whatsapp">
+        <span><b>WhatsApp, handed over now</b>This computer can be off at midnight. It uses WhatsApp's new scheduling, which not every account has yet. If WhatsApp says no, this computer sends instead.</span></label>
+    </fieldset>
+
+    <p class="warn" id="warn" hidden></p>
+    <button id="lock" class="go"></button>
+    <button id="test" class="plain wide">Send it to me right now as a test</button>
+  </section>
+
+  <section class="ready" id="ready" aria-labelledby="ready-title" hidden>
+    <div class="head"><h2 id="ready-title">Lined up</h2><button id="cancel-all" class="plain">Cancel all</button></div>
+    <p id="summary" class="summary"></p>
+    <ul id="jobs"></ul>
+  </section>
+</main>
+
+<footer><button id="logout" class="plain" hidden>Unlink WhatsApp</button></footer>
+<canvas id="confetti" aria-hidden="true"></canvas>
+</body>
+</html>
