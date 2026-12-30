@@ -14,6 +14,9 @@ const PORT = Number(process.env.PORT) || 2027
 const dataDir = process.env.NYE_DATA || path.join(here, demo ? 'data/demo' : 'data')
 const jobsFile = path.join(dataDir, 'messages.json')
 const MAX_BODY = 1_000_000
+/** The Android app sets these. On a phone, other apps could reach this server, so it wants a key. */
+const device = process.env.NYE_DEVICE === 'phone' ? 'phone' : 'computer'
+const KEY = process.env.NYE_KEY
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 })
@@ -24,8 +27,13 @@ process.on('unhandledRejection', err => console.error('Background error:', err?.
 let jobs
 const wa = demo
   ? new (await import('./lib/demo.js')).DemoWhatsApp()
-  : new (await import('./lib/wa.js')).WhatsApp({ dir: dataDir, findMessage: id => jobs.get(id)?.raw })
-jobs = new Jobs({ wa, saved: readJson(jobsFile, []) })
+  : new (await import('./lib/wa.js')).WhatsApp({
+      dir: dataDir,
+      findMessage: id => jobs.get(id)?.raw,
+      // Leave time to switch to WhatsApp and type the code before the connection is recycled.
+      socketOptions: device === 'phone' ? { qrTimeout: 180_000 } : {}
+    })
+jobs = new Jobs({ wa, device, saved: readJson(jobsFile, []) })
 
 const changed = new EventEmitter().setMaxListeners(0)
 jobs.on('change', () => {
@@ -40,8 +48,10 @@ setInterval(() => jobs.tick(), 200)
 
 const state = () => ({
   demo,
+  device,
   phase: wa.phase,
   qr: wa.qr,
+  code: wa.code,
   problem: wa.problem,
   me: wa.me,
   jobs: jobs.list.map(({ raw, retryAt, ...job }) => job)
@@ -73,6 +83,12 @@ const actions = {
     await wa.rescan()
   },
   async connect() { wa.connect() },
+  async link({ number }) {
+    const digits = String(number ?? '').replace(/\D/g, '').replace(/^00/, '')
+    need(/^[1-9]\d{7,14}$/.test(digits), 'Type your full number, starting with the country code. For example +1 555 010 0100.')
+    need(wa.phase === 'qr' || wa.phase === 'code', 'Still connecting to WhatsApp. Try again in a few seconds.')
+    await wa.linkWithNumber(digits)
+  },
   async logout() {
     need(!jobs.list.some(j => j.status === 'handed' && j.at > Date.now()),
       'WhatsApp is still holding messages for you. Cancel them first, because they cannot be cancelled from here after unlinking.')
@@ -119,6 +135,11 @@ const server = http.createServer(async (req, res) => {
   const ownHosts = [`127.0.0.1:${PORT}`, `localhost:${PORT}`]
   if (!ownHosts.includes(req.headers.host)) return json(403, { error: 'Forbidden' })
   const url = new URL(req.url, `http://${req.headers.host}`)
+  if (KEY && url.pathname === '/' && url.searchParams.get('key') === KEY) {
+    res.writeHead(302, { location: '/', 'set-cookie': `key=${KEY}; HttpOnly; SameSite=Strict; Path=/` })
+    return res.end()
+  }
+  if (KEY && !(req.headers.cookie ?? '').split('; ').includes(`key=${KEY}`)) return json(403, { error: 'Forbidden' })
 
   if (req.method === 'POST') {
     if (req.headers.origin !== `http://${req.headers.host}`) return json(403, { error: 'Forbidden' })

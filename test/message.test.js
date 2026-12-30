@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fillMessage, firstName, nextNewYear } from '../public/message.js'
+import { fillMessage, nextNewYear } from '../public/message.js'
+import { firstName } from '../public/names.js'
 
 test('first names', () => {
   assert.equal(firstName('Mom ❤️'), 'Mom')

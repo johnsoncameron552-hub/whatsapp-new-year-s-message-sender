@@ -2,3 +2,16 @@ node_modules/
 data/
 .env*
 *.zip
+
+# Android build output, and the key that signs the app
+android/**/build/
+android/.gradle/
+android/app/.cxx/
+android/engine/libnode/
+android/engine/download/
+android/engine/stage/
+android/app/src/main/assets/
+android/local.properties
+*.apk
+*.keystore
+signing.properties

@@ -22,20 +22,39 @@
 <p class="notice" id="notice" role="alert" hidden></p>
 
 <main id="pair" class="pair" hidden>
-  <div class="qr"><img id="qr" alt="QR code to scan with WhatsApp" hidden><p id="qr-wait">Getting a code from WhatsApp…</p></div>
+  <div class="qr" id="qr-box"><img id="qr" alt="QR code to scan with WhatsApp" hidden><p id="qr-wait">Getting a code from WhatsApp…</p></div>
   <div>
     <h1>Link your WhatsApp</h1>
-    <ol>
+    <form id="number-form" hidden>
+      <label for="number">Your WhatsApp number, starting with the country code</label>
+      <div class="row"><input id="number" type="tel" autocomplete="tel" placeholder="+1 555 010 0100" required><button class="go" id="get-code">Get my code</button></div>
+      <p class="fine" id="code-problem" role="status"></p>
+    </form>
+    <div id="code-box" hidden>
+      <p class="code" id="code" aria-label="Your code"></p>
+      <div class="row"><button id="copy-code" class="go">Copy code</button><button id="open-whatsapp" class="plain" hidden>Open WhatsApp</button></div>
+      <ol>
+        <li>Open WhatsApp. If it shows a notification about linking a device, tap that and skip to step 3.</li>
+        <li>Go to <b>Linked devices</b> (three-dot menu on Android, Settings on iPhone), tap <b>Link a device</b>, then <b>Link with phone number instead</b>.</li>
+        <li>Type or paste the code, then come back here.</li>
+      </ol>
+    </div>
+    <ol id="qr-steps">
       <li>Open WhatsApp on your phone.</li>
       <li>Go to <b>Settings</b>, then <b>Linked devices</b>. On Android it is in the three-dot menu.</li>
       <li>Tap <b>Link a device</b> and point the camera at this code.</li>
     </ol>
-    <p class="fine">Your login stays in this app's folder on this computer. You can unlink it from the same phone screen at any time.</p>
+    <button id="use-number" class="plain">Link with your phone number instead</button>
+    <p class="fine"><span data-phone="Your login stays inside this app on your phone.">Your login stays in this app's folder on this computer.</span> You can unlink it any time in WhatsApp, under Linked devices.</p>
     <button id="retry" class="plain" hidden>Get a new code</button>
   </div>
 </main>
 
 <main id="app" class="app" hidden>
+  <div class="allow" id="allow" hidden>
+    <p><b>One thing left.</b> Let Midnight Toast run in the background, or Android may put it to sleep before midnight.</p>
+    <button id="allow-go" class="go">Allow it</button>
+  </div>
   <section class="guests" aria-labelledby="guests-title">
     <div class="head">
       <h2 id="guests-title">Who gets it</h2>
@@ -64,9 +83,9 @@
     <fieldset>
       <legend>Who does the sending</legend>
       <label class="way"><input type="radio" name="way" value="computer" checked>
-        <span><b>This computer</b>Most dependable. It has to be on, online and awake at that time. Messages go out about one second apart.</span></label>
+        <span><b data-phone="This phone">This computer</b><i data-phone="Most dependable. Keep it switched on, charged and online. The app wakes itself up a few minutes early. Messages go out about one second apart.">Most dependable. It has to be on, online and awake at that time. Messages go out about one second apart.</i></span></label>
       <label class="way"><input type="radio" name="way" value="whatsapp">
-        <span><b>WhatsApp, handed over now</b>This computer can be off at midnight. It uses WhatsApp's new scheduling, which not every account has yet. If WhatsApp says no, this computer sends instead.</span></label>
+        <span><b>WhatsApp, handed over now</b><i data-phone="Your phone can be off at midnight. It uses WhatsApp's new scheduling, which not every account has yet. If WhatsApp says no, this phone sends instead.">This computer can be off at midnight. It uses WhatsApp's new scheduling, which not every account has yet. If WhatsApp says no, this computer sends instead.</i></span></label>
     </fieldset>
 
     <p class="warn" id="warn" hidden></p>

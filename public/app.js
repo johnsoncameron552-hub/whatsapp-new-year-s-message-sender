@@ -1,4 +1,5 @@
 import { fillMessage, nextNewYear, usesName } from '/message.js'
+import { byName, firstName } from '/names.js'
 
 const $ = id => document.getElementById(id)
 const LINES = [
@@ -10,6 +11,9 @@ const LINES = [
 const RUNNING = ['waiting', 'sending', 'queued', 'handing', 'handed', 'unsure']
 
 let state = { phase: 'starting', jobs: [] }
+/** What the Android app offers the page. Missing in a normal browser. */
+const phone = window.Phone
+let typing = false
 let contacts = []
 const draft = JSON.parse(localStorage.getItem('draft') ?? 'null') ?? { text: LINES[0], picked: {} }
 /** Contact id -> what to call them, for everyone ticked. */
@@ -51,7 +55,7 @@ function click(id, run) {
 
 // ---------- people ----------
 const busyIds = () => new Set(state.jobs.filter(j => RUNNING.includes(j.status)).map(j => j.contactId))
-const everyone = () => [...(state.me ? [{ id: state.me.id, name: 'You', phone: 'Handy for a trial run', call: state.me.name === 'You' ? '' : state.me.name?.split(' ')[0] ?? '', saved: true, chatted: true }] : []), ...contacts]
+const everyone = () => [...(state.me ? [{ id: state.me.id, name: 'You', phone: 'Handy for a trial run', call: state.me.name === 'You' ? '' : firstName(state.me.name), saved: true, chatted: true }] : []), ...contacts]
 function shown() {
   const words = $('search').value.trim().toLowerCase()
   const digits = words.replace(/\D/g, '')
@@ -115,7 +119,7 @@ function renderWrite() {
   const handover = document.querySelector('[name=way]:checked').value === 'whatsapp'
   const warnings = []
   if (strangers) warnings.push(`${plural(strangers, 'person has', 'people have')} no chat with you yet. WhatsApp is more likely to block or flag messages to them.`)
-  if (handover && early < 11 * 60_000) warnings.push('WhatsApp needs at least 10 minutes’ notice, so this computer will send these.')
+  if (handover && early < 11 * 60_000) warnings.push(`WhatsApp needs at least 10 minutes’ notice, so this ${state.device} will send these.`)
   $('warn').textContent = warnings.join(' ')
   $('warn').hidden = !warnings.length
 
@@ -129,7 +133,7 @@ function renderWrite() {
 const time = ms => new Date(ms).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 function describe(job) {
   switch (job.status) {
-    case 'waiting': return job.error ? [`Trying again soon: ${job.error}`, 'bad'] : [`${time(job.at)} from this computer. ${job.note ?? ''}`]
+    case 'waiting': return job.error ? [`Trying again soon: ${job.error}`, 'bad'] : [`${time(job.at)} from this ${state.device}. ${job.note ?? ''}`]
     case 'sending': return ['Sending…']
     case 'queued': case 'handing': return ['Handing over to WhatsApp…']
     case 'handed': return lateFor(job)
@@ -137,8 +141,8 @@ function describe(job) {
       : [`${time(job.at)}, held by WhatsApp`, 'good']
     case 'sent': return ['Sent', 'good']
     case 'delivered': return ['Delivered', 'good']
-    case 'unsure': return ['WhatsApp never confirmed the handover. Check the chat on your phone, or cancel and pick “This computer”.', 'bad']
-    case 'missed': return ['Not sent: this computer was off for too long.', 'bad']
+    case 'unsure': return [`WhatsApp never confirmed the handover. Check the chat on your phone, or cancel and pick “This ${state.device}”.`, 'bad']
+    case 'missed': return [`Not sent: this ${state.device} was off for too long.`, 'bad']
     default: return [`Not sent: ${job.error}`, 'bad']
   }
 }
@@ -149,7 +153,7 @@ function renderJobs() {
   const count = (...s) => jobs.filter(j => s.includes(j.status)).length
   const here = count('waiting', 'sending', 'queued', 'handing')
   $('summary').textContent = [
-    here && `${plural(here, 'message needs', 'messages need')} this computer. Keep it plugged in, open and online.`,
+    here && `${plural(here, 'message needs', 'messages need')} this ${state.device}. Keep it ${state.device === 'phone' ? 'switched on, charged' : 'plugged in, open'} and online.`,
     count('handed') && `${count('handed')} held by WhatsApp.`,
     count('sent', 'delivered') && `${count('sent', 'delivered')} sent.`,
     count('failed', 'missed', 'unsure') && `${count('failed', 'missed', 'unsure')} to look at.`
@@ -165,7 +169,7 @@ function renderJobs() {
 
 // ---------- connection ----------
 const LINK = {
-  starting: 'Starting…', connecting: 'Connecting to WhatsApp…', qr: 'Not linked yet', 'qr-expired': 'Not linked yet',
+  starting: 'Starting…', connecting: 'Connecting to WhatsApp…', qr: 'Not linked yet', code: 'Waiting for you to enter the code', 'qr-expired': 'Not linked yet',
   unreachable: 'Could not reach WhatsApp',
   offline: 'Offline, reconnecting…', replaced: 'Another WhatsApp session took over', blocked: 'WhatsApp refused this account'
 }
@@ -182,9 +186,26 @@ function renderLink() {
   if (state.qr) $('qr').src = state.qr
   $('qr-wait').textContent = phase === 'qr-expired' ? 'That code ran out.' : phase === 'unreachable' ? `Could not reach WhatsApp. Check your internet. (${state.problem})` : 'Getting a code from WhatsApp…'
   $('retry').hidden = !['qr-expired', 'unreachable'].includes(phase)
+  const coded = phase === 'code'
+  typing ||= state.device === 'phone' // a phone cannot scan its own screen
+  $('pair').classList.toggle('typed', typing || coded)
+  $('number-form').hidden = !typing || coded
+  $('code-box').hidden = !coded
+  $('qr-box').hidden = $('qr-steps').hidden = $('use-number').hidden = typing || coded
+  $('get-code').disabled = phase !== 'qr'
+  $('code-problem').textContent = state.problem ?? (phase === 'qr' ? '' : LINK[phase])
+  $('code').textContent = state.code ? `${state.code.slice(0, 4)}-${state.code.slice(4)}` : ''
+  $('open-whatsapp').hidden = !phone
+  if (state.device === 'phone') for (const el of document.querySelectorAll('[data-phone]')) el.textContent = el.dataset.phone
+  renderAllow()
   if (phase === 'blocked') tell(state.problem)
   if (phase === 'replaced') tell('WhatsApp says this login is in use somewhere else. Close the other copy of Midnight Toast, then restart this one.')
 }
+
+function renderAllow() {
+  $('allow').hidden = !phone || !state.me || phone.canRunInBackground()
+}
+window.onPhoneReturn = renderAllow // the Android app calls this when it comes back into view
 
 // ---------- countdown ----------
 let celebrated = false
@@ -249,13 +270,28 @@ click('lock', async () => {
   saveDraft()
   $('ready').hidden = false
   $('ready').scrollIntoView({ behavior: 'smooth' })
+  if (phone && !phone.canRunInBackground()) phone.allowBackground()
 })
 click('test', () => post('schedule', { recipients: [{ id: state.me.id, call: ready()[0] ? picked.get(ready()[0].id) : '' }], template: $('text').value, at: Date.now(), handover: false }))
+$('number-form').onsubmit = async e => {
+  e.preventDefault()
+  $('get-code').disabled = true
+  $('code-problem').textContent = 'Asking WhatsApp for a code…'
+  try { await post('link', { number: $('number').value }) } catch (err) { $('code-problem').textContent = err.message; $('get-code').disabled = false }
+}
+$('use-number').onclick = () => { typing = true; renderLink(); $('number').focus() }
+$('copy-code').onclick = async () => {
+  phone ? phone.copy(state.code) : await navigator.clipboard.writeText(state.code)
+  $('copy-code').textContent = 'Copied'
+  setTimeout(() => { $('copy-code').textContent = 'Copy code' }, 2000)
+}
+$('open-whatsapp').onclick = () => phone.openWhatsApp()
+$('allow-go').onclick = () => phone.allowBackground()
 click('rescan', () => post('rescan'))
 click('retry', () => post('connect'))
 click('cancel-all', () => post('cancel', { ids: state.jobs.map(j => j.id) }))
 click('logout', async () => {
-  if (confirm('Unlink WhatsApp from this app? Messages waiting on this computer will not go out until you link it again.')) await post('logout')
+  if (confirm(`Unlink WhatsApp from this app? Messages waiting on this ${state.device} will not go out until you link it again.`)) await post('logout')
 })
 
 const events = new EventSource('/events')
@@ -263,9 +299,13 @@ events.addEventListener('state', e => {
   state = JSON.parse(e.data)
   renderLink(); renderPeopleIfNeeded(); renderJobs(); renderWrite(); tickClock()
 })
-events.addEventListener('contacts', e => { contacts = JSON.parse(e.data); renderPeople(); renderWrite() })
+events.addEventListener('contacts', e => {
+  contacts = JSON.parse(e.data).map(c => ({ ...c, call: c.personal ? firstName(c.name) : '' })).sort(byName)
+  renderPeople()
+  renderWrite()
+})
 events.onopen = () => { $('notice').hidden = true }
-events.onerror = () => tell('Lost touch with the app. If you closed its window, start it again. Nothing goes out while it is closed.')
+events.onerror = () => tell(phone ? 'Midnight Toast is restarting. If this stays, close the app and open it again.' : 'Lost touch with the app. If you closed its window, start it again. Nothing goes out while it is closed.')
 setInterval(tickClock, 250)
 setInterval(renderJobs, 60_000)
 renderWrite()

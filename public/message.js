@@ -1,10 +1,5 @@
 // Shared by the page (preview) and the server (what really gets sent).
 
-/** "Mom ❤️" -> "Mom", "Dave (plumber)" -> "Dave" */
-export function firstName(name = '') {
-  return name.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’.-]*/u)?.[0] ?? ''
-}
-
 export const usesName = template => /\{name\}/i.test(template)
 
 /** Fill in {name}. With no name, also drop the space or comma before it: "Hey {name}!" -> "Hey!" */

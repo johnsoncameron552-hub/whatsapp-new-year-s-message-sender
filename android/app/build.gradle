@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+// Made by android/build.sh. Kept out of git: whoever has it can publish updates to this app.
+def keyFile = file("${rootDir}/signing.properties")
+def signing = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { signing.load(it) }
+
+android {
+    namespace 'app.midnighttoast'
+    compileSdk 34
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'app.midnighttoast'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters(*(project.findProperty('abis') ?: 'arm64-v8a,armeabi-v7a').split(',')) }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
+    }
+    signingConfigs {
+        own {
+            if (keyFile.exists()) {
+                storeFile file("${rootDir}/${signing.storeFile}")
+                storePassword signing.password
+                keyAlias signing.alias
+                keyPassword signing.password
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keyFile.exists() ? signingConfigs.own : signingConfigs.debug
+        }
+    }
+    sourceSets { main { jniLibs.srcDirs = ["${rootDir}/engine/libnode/bin"] } }
+    packaging { jniLibs { useLegacyPackaging true } } // compressed: half the download
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
